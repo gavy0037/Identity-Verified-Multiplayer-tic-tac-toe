@@ -1,0 +1,43 @@
+[project]
+name = "identity-verified-tic-tac-toe"
+version = "1.0.0"
+description = "A real-time multiplayer Tic-Tac-Toe platform with webcam face-recognition-based authentication, built with FastAPI, WebSockets, MongoDB, and MySQL."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "bson>=0.5.10",
+    "cryptography>=46.0.6",
+    "face-recognition>=1.3.0",
+    "face-recognition-models",
+    "fastapi[standard]>=0.135.3",
+    "itsdangerous>=2.2.0",
+    "numpy>=2.4.3",
+    "pillow>=12.1.1",
+    "pip>=26.0.1",
+    "pymongo>=4.16.0",
+    "pymysql>=1.1.2",
+    "requests>=2.33.1",
+    "setuptools<71.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.3.0",
+]
+
+[tool.uv.sources]
+face-recognition-models = { git = "https://github.com/ageitgey/face_recognition_models" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP"]
+ignore = []
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"

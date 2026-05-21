@@ -1,0 +1,372 @@
+* {
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+body {
+    width: 100vw;
+    min-height: 100vh;
+    background-color: var(--bg-color, #0d1117);
+    color: var(--text-color, #e6f1ff);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+main {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10rem;
+    width: 100%;
+    max-width: 2000px;
+    padding: 0 4rem;
+}
+
+#tictactoe_img {
+    width: 55%;
+    max-width: 1000px;
+    object-fit: contain;
+    opacity: 0.85;
+    filter: drop-shadow(0 0 30px rgba(255, 215, 0, 0.3));
+}
+
+#container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+#heading {
+    color: var(--accent, #ffd700);
+    font-size: 4rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    text-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+}
+
+#video-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 700px;
+}
+
+#video {
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    display: block;
+}
+
+#canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    border-radius: 10px;
+}
+
+#capture_image, #retake_image {
+    font-family: 'Inter', -apple-system, sans-serif;
+    margin-top: 10px;
+    padding: 18px 48px;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--accent, #ffd700);
+    background-color: var(--btn-bg, #2a3a50);
+    border: 1px solid var(--border-color, #3b4d61);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    width: 100%;
+}
+
+#retake_image {
+    background-color: transparent;
+    border: 2px solid var(--accent, #ffd700);
+    margin-top: 10px;
+}
+
+#capture_image:hover {
+    background-color: var(--btn-hover, #3b4d61);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+    border-color: var(--accent, #ffd700);
+}
+
+#retake_image:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.15);
+}
+
+/* =========================================
+   Lobby & Game Page Variables
+========================================= */
+:root {
+    --bg-color: #0d1117;
+    --container-bg: #1a2332; /* slightly brighter for contrast */
+    --border-color: #3b4d61; /* brighter border */
+    --text-color: #e6f1ff;   /* bright icy blue */
+    --accent: #ffd700;       /* bright golden */
+    --btn-bg: #2a3a50;       /* noticeable button background */
+    --btn-hover: #3b4d61;
+    --cell-bg: #1a2332;
+    --cell-hover: #2a3a50;
+    --x-color: #66b2ff;      /* bright light blue */
+    --o-color: #ffd700;      /* bright golden */
+}
+
+/* =========================================
+   Lobby Page Styles
+========================================= */
+.lobby-page {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    font-family: 'Inter', -apple-system, sans-serif;
+    flex-direction: column;
+    padding: 5vh 4vw;
+    align-items: center;
+}
+
+#lobby-container {
+    display: flex;
+    gap: 40px;
+    width: 100%;
+    max-width: 1200px;
+    align-items: flex-start;
+}
+
+#players-panel {
+    flex: 1;
+    min-width: 0;
+}
+
+#leaderboard-panel {
+    flex: 1;
+    min-width: 0;
+}
+
+.lobby-page h2 {
+    font-size: 2.2rem;
+    margin-bottom: 30px;
+    text-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+    letter-spacing: 1px;
+    color: var(--accent);
+}
+
+/* --- Leaderboard Table --- */
+#leaderboard-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: hidden;
+    box-shadow: none;
+}
+
+#leaderboard-table thead th {
+    background-color: var(--bg-color);
+    color: var(--accent);
+    padding: 14px 16px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    border-bottom: 2px solid var(--border-color);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+#leaderboard-table tbody td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 1rem;
+    transition: background-color 0.2s;
+}
+
+#leaderboard-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+#leaderboard-table tbody tr:hover td {
+    background-color: rgba(255, 215, 0, 0.05);
+}
+
+/* Gold/Silver/Bronze for top 3 */
+#leaderboard-table tbody tr:nth-child(1) td:first-child { color: #ffd700; font-weight: 700; }
+#leaderboard-table tbody tr:nth-child(2) td:first-child { color: #c0c0c0; font-weight: 700; }
+#leaderboard-table tbody tr:nth-child(3) td:first-child { color: #cd7f32; font-weight: 700; }
+
+.lobby-page #player-list {
+    background-color: var(--container-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    min-height: 150px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+#leaderboard-wrapper {
+    max-height: 60vh;
+    overflow-y: auto;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--container-bg);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+
+.lobby-page #player-list p {
+    text-align: center;
+    font-style: italic;
+    color: var(--text-color);
+}
+
+.lobby-page #player-list div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    transition: transform 0.2s, border-color 0.2s;
+}
+
+.lobby-page #player-list div:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+}
+
+.lobby-page #player-list span {
+    font-size: 1.1rem;
+}
+
+.lobby-page #player-list button {
+    background-color: var(--btn-bg);
+    color: var(--accent);
+    border: 1px solid var(--border-color);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+
+.lobby-page #player-list button:hover {
+    background-color: var(--btn-hover);
+    border-color: var(--accent);
+    box-shadow: 0 0 8px rgba(88, 166, 255, 0.3);
+}
+
+/* =========================================
+   Game Page Styles
+========================================= */
+.game-page {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    font-family: 'Inter', -apple-system, sans-serif;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.game-page h1 {
+    font-size: 2.5rem;
+    margin-bottom: 30px;
+    color: var(--accent);
+    text-shadow: 0 0 15px rgba(255, 215, 0, 0.4);
+    letter-spacing: 2px;
+}
+
+.game-page #board {
+    display: grid;
+    grid-template-columns: repeat(3, 110px);
+    grid-template-rows: repeat(3, 110px);
+    gap: 8px;
+    background-color: var(--border-color);
+    padding: 8px;
+    border-radius: 12px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+
+.game-page .cell {
+    width: 110px;
+    height: 110px;
+    background-color: var(--cell-bg);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 4rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.game-page .cell:hover {
+    background-color: var(--cell-hover);
+    transform: scale(0.98);
+}
+
+.game-page .cell[data-index="-1"] {
+    cursor: default;
+}
+
+/* =========================================
+   Responsive Design / Media Queries
+========================================= */
+@media (max-width: 900px) {
+    main {
+        flex-direction: column;
+        gap: 2rem;
+        padding: 2rem;
+    }
+    #tictactoe_img {
+        width: 100%;
+        max-width: 400px;
+    }
+    #heading {
+        font-size: 2.5rem;
+    }
+    #lobby-container {
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 600px) {
+    .game-page h1 {
+        font-size: 2.2rem;
+    }
+    .game-page #board {
+        grid-template-columns: repeat(3, 90px);
+        grid-template-rows: repeat(3, 90px);
+    }
+    .game-page .cell {
+        width: 90px;
+        height: 90px;
+        font-size: 3rem;
+    }
+    .lobby-page {
+        padding: 2vh 4vw;
+    }
+    .lobby-page h2 {
+        font-size: 1.8rem;
+    }
+}

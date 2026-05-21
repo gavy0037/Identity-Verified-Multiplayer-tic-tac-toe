@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lobby | Tic-Tac-Toe Arena</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="lobby-page">
+    <div id="lobby-container">
+        <div id="players-panel">
+            <h2>Available Players</h2>
+            <div id="player-list">
+                <p>Waiting for players to join...</p>
+            </div>
+        </div>
+        <div id="leaderboard-panel">
+            <h2>Leaderboard</h2>
+            <div id="leaderboard-wrapper">
+                <table id="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Name</th>
+                            <th>Rating</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <tr><td colspan="3" style="text-align:center; font-style:italic;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script src="ui.js"></script>
+    <script src="lobby.js"></script>
+</body>
+</html>
