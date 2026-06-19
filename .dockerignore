@@ -1,0 +1,15 @@
+__pycache__
+*.pyc
+.git
+.venv
+node_modules
+.env
+.dockerignore
+Dockerfile
+docker-compose.yml
+.gitignore
+.agents
+.python-version
+pyproject.toml
+uv.lock
+README.md

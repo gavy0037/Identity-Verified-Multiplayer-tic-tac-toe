@@ -27,10 +27,14 @@ FastAPI (src/main.py)
 
 ```text
 .
-├── .env                  # Local environment configuration
+├── .env                  # Environment variables (secrets, DB config)
+├── .dockerignore         # Files excluded from Docker build context
 ├── .gitignore            # Git ignore rules
 ├── .python-version       # Python version pin
-├── pyproject.toml        # Professional UV dependencies & tools (Ruff)
+├── Dockerfile            # Container image for the FastAPI backend
+├── docker-compose.yml    # Multi-container orchestration (backend + MySQL + MongoDB)
+├── requirements.txt      # Python dependencies for Docker builds
+├── pyproject.toml        # UV dependencies & tools (Ruff)
 ├── uv.lock               # Dependency lockfile
 ├── README.md             # Project documentation
 ├── frontend/             # SPA Web Client
@@ -64,12 +68,8 @@ FastAPI (src/main.py)
 
 ## **Prerequisites**
 
-- Python `>= 3.13`
-- `uv` package manager
-- MySQL `8+`
-- MongoDB (local or Atlas)
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
 - Working webcam for login
-- CMake + C++ compiler (required to build `dlib` / `face-recognition`)
 
 ---
 
@@ -78,15 +78,15 @@ FastAPI (src/main.py)
 Create a `.env` file in the project root with these values:
 
 ```env
-MONGO_HOST=
-MYSQL_HOST=
+MONGO_HOST=mongo
+MYSQL_HOST=mysql
 MYSQL_USER=
 MYSQL_USER_PASSWORD=
 MYSQL_ROOT_PASSWORD=
-MYSQL_PORT=
+MYSQL_PORT=3306
 ```
 
-> **Note:** If `MYSQL_USER` is blank, the app falls back to `root`. If `MYSQL_USER_PASSWORD` is blank, it falls back to `MYSQL_ROOT_PASSWORD`.
+> **Note:** `MONGO_HOST` and `MYSQL_HOST` are set to the Docker Compose service names (`mongo` and `mysql`) so containers can communicate over the internal Docker network. If `MYSQL_USER` is blank, the app falls back to `root`. If `MYSQL_USER_PASSWORD` is blank, it falls back to `MYSQL_ROOT_PASSWORD`.
 
 ---
 
@@ -118,12 +118,10 @@ The seeder creates the table automatically on first run.
 
 ## **Database Initialization**
 
-Run the seeder once from the `src/script/` directory. It creates both databases and tables, then populates them by fetching profile photos from each student's IIIT web page.
+Start the Docker containers first (see instructions below), then run the seeder once from within the backend container. It creates both databases and tables, then populates them by fetching profile photos from each student's IIIT web page.
 
 ```bash
-# From the project root
-cd src/script
-python scrapImages_and_populateDB.py
+docker exec -it tic_tac_toe_project_backend bash -c "cd script && python scrapImages_and_populateDB.py"
 ```
 
 > **Warning:** Re-running this script resets **all** Elo ratings to `1200` and sets all players offline. Only run it to start fresh.
@@ -132,19 +130,46 @@ The script reads `src/script/batch_data.csv`, which contains `uid`, `name`, and 
 
 ---
 
+## **Containerization**
+
+The project is fully containerized using **Docker** and **Docker Compose**. A single `docker-compose up` command spins up the entire stack — no need to install Python, databases, or native build tools on your host machine.
+
+| Container | Image | Purpose |
+|---|---|---|
+| `tic_tac_toe_project_backend` | Built from `Dockerfile` (`python:3.13-slim`) | FastAPI server + face recognition |
+| `tic_tac_toe_project_mysql` | `mysql:8.4` | Player data & Elo ratings |
+| `tic_tac_toe_project_mongo` | `mongo:8` | Profile images for face matching |
+
+- The `Dockerfile` installs `build-essential`, `cmake`, `gcc`, and `g++` inside the container to compile `dlib`/`face-recognition`, so your host machine doesn't need any C++ toolchain.
+- Database volumes (`mongo_data`, `sql_data`) are persisted across container restarts.
+- Environment variables are injected at runtime via `env_file` — secrets are **never baked into the image** (`.env` is excluded by `.dockerignore`).
+
+---
+
 ## **Starting the Server**
 
-### **1. Install dependencies**
+### **1. Build and start all containers**
 
 ```bash
-uv sync
+docker-compose up --build
 ```
 
-### **2. Run the FastAPI server**
+To run in detached (background) mode:
 
 ```bash
-cd src
-uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+docker-compose up --build -d
+```
+
+### **2. Stop the stack**
+
+```bash
+docker-compose down
+```
+
+To also remove persisted database volumes:
+
+```bash
+docker-compose down -v
 ```
 
 The server:
@@ -233,5 +258,5 @@ Ratings are recalculated and saved to MySQL immediately, then the lobby leaderbo
 2. **Student profile images are accessible** at `http://<website_url>/images/pfp.jpg`.
 3. **Single-process authority.** `ConnectionManager` and `room_manager` are in-memory, so horizontal scaling is not supported.
 4. **HTTPS is required for session cookies.** The server should run behind TLS or use an `ngrok` tunnel for local testing.
-5. **UIDs must match across MySQL and MongoDB.** The seeder uses `INSERT IGNORE` so re-running it won’t duplicate rows.
-6. **Python ≥ 3.13 is required.** `pyproject.toml` enforces this, and `dlib` may need CMake plus a C++ compiler to build.
+5. **UIDs must match across MySQL and MongoDB.** The seeder uses `INSERT IGNORE` so re-running it won't duplicate rows.
+6. **Docker handles all native dependencies.** The `Dockerfile` installs CMake and C++ compilers inside the container — no build tools needed on the host.

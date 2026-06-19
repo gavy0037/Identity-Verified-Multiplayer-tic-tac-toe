@@ -40,3 +40,4 @@ Thumbs.db
 .agent
 credentials.json
 uv.lock
+.agents/*
