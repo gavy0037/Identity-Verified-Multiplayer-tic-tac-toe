@@ -4,7 +4,7 @@ import pymysql
 from dotenv import load_dotenv
 from fastapi import APIRouter, WebSocket
 
-from manager.lobby_manager import manager
+from src.manager.lobby_manager import manager
 
 load_dotenv()
 

@@ -6,6 +6,10 @@ services:
       - 8000:8000
     env_file:
       - .env
+    volumes:
+      - .:/app:z
+    environment:
+      - PYTHONUNBUFFERED=1
   mongo:
     image: mongo:8
     container_name: tic_tac_toe_project_mongo
@@ -20,6 +24,11 @@ services:
       - .env
     volumes:
       - sql_data:/var/lib/mysql
+  redis:
+    image: redis:8.8.0
+    container_name: tic_tac_toe_project_redis
+    env_file:
+      - .env
 volumes: 
   mongo_data:
   sql_data:

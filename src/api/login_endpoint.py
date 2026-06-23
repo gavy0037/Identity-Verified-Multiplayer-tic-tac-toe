@@ -5,41 +5,18 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, File, Request, UploadFile
 from pymongo import MongoClient
 
-from utils import facial_recognition_module
+from src.utils import facial_recognition_module
+from src.services.redisService import redis_service
 
 load_dotenv()
 login_router = APIRouter()
-
-# Global variable to cache the precomputed encodings
-ENCODINGS_CACHE = None
-
-
-def get_encodings_cache():
-    """Lazily initialize the face encodings exactly once."""
-    global ENCODINGS_CACHE
-    if ENCODINGS_CACHE is None:
-        print("Building face encodings cache...")
-        client = MongoClient(os.getenv("MONGO_HOST"))
-        db = client["tic_tac_toe_iiith"]
-
-        # 1. Load faces from MongoDB
-        profileDict = {}
-        for doc in db["profiles"].find():
-            profileDict[doc["uid"]] = doc["image"]
-
-        # 2. Generate the encodings once
-        ENCODINGS_CACHE = facial_recognition_module.build_encodings_cache(profileDict)
-        client.close()
-
-    return ENCODINGS_CACHE
-
 
 @login_router.post("/login")
 async def get_image(request: Request, image: UploadFile = File(...)):
     image_data = await image.read()
 
     # Load the encodings cache (does the heavy lifting only on the first request)
-    encodings_cache = get_encodings_cache()
+    encodings_cache = redis_service.get_face_encoding()
 
     connection = pymysql.connect(
         host=os.getenv("MYSQL_HOST"),

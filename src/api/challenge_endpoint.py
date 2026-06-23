@@ -1,9 +1,9 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from api.lobby_endpoint import get_leaderboard
-from manager.lobby_manager import manager as lobby_manager
-from manager.room_manager import check_win_or_draw, room_connection_manager
-from script.update_rating import update_rating
+from src.api.lobby_endpoint import get_leaderboard
+from src.manager.lobby_manager import manager as lobby_manager
+from src.manager.room_manager import check_win_or_draw, room_connection_manager
+from src.utils.update_rating import update_rating
 
 game_router = APIRouter()
 

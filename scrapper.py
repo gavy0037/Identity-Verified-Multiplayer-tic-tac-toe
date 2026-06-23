@@ -3,9 +3,9 @@ import os
 
 import pymysql
 import requests
-from bson import Binary
 from dotenv import load_dotenv
 from pymongo import MongoClient
+from src.utils.facial_recognition_module import get_face_encoding
 
 load_dotenv()
 
@@ -55,19 +55,35 @@ connect.commit()
 with open("batch_data.csv") as file:
     data = csv.DictReader(file)
     for row in data:
-        url = "http://" + row["website_url"] + "/images/pfp.jpg"
-        response = requests.get(url, timeout=5)
+        uid = row["uid"]
+        
+        if profiles.find_one({"uid": uid, "face_encoding": {"$exists": True}}):
+            print(f"Skipping {uid} - Face encoding already exists in DB")
+            continue
 
-        if response.status_code == 200:
-            cursor.execute(
-                "insert ignore into players(uid,name) values (%s,%s)", (row["uid"], row["name"])
-            )
-            connect.commit()
-            image_data = response.content
-            doc = {"uid": row["uid"], "image": Binary(image_data)}
-            profiles.update_one({"uid": row["uid"]}, {"$set": doc}, upsert=True)
-            print(f"Record for the student with id {row['uid']} is successfully created")
-        else:
-            print(f"Failed to fetch data for {row['uid']}. Status: {response.status_code}")
+        url = "http://" + row["website_url"] + "/images/pfp.jpg"
+        try:
+            response = requests.get(url, timeout=5)
+            if response.status_code == 200:
+                cursor.execute(
+                    "insert ignore into players(uid,name) values (%s,%s)", (uid, row["name"])
+                )
+                connect.commit()
+                image_data = response.content
+                encoding = get_face_encoding(image_data)
+                
+                if encoding is not None:
+                    face_encoding = encoding.tolist()
+                    # Only store the uid and face_encoding (no images!)
+                    doc = {"uid": uid, "face_encoding": face_encoding}
+                    profiles.update_one({"uid": uid}, {"$set": doc}, upsert=True)
+                    print(f"Record for the student with id {uid} is successfully created")
+                else:
+                    print(f"Skipped {uid}: No face detected in the image")
+            else:
+                print(f"Failed to fetch data for {uid}. Status: {response.status_code}")
+        except requests.exceptions.RequestException as e:
+            print(f"skipping {row['uid']} - Connection timed outz")
+            continue
 connect.close()
 client.close()
