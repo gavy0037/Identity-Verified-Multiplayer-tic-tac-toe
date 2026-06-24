@@ -1,6 +1,6 @@
 import redis
 import os
-from pymongo import MongoClient
+from src.services.dbService import mongo_client
 from src.utils import facial_recognition_module
 import json
 import numpy as np
@@ -19,14 +19,12 @@ class RedisService:
         # caches the users face encdoing on server startup
         print('Building face encoding cache...')
         if not self.redis_server.exists('face_encoding'):
-            client = MongoClient(os.getenv('MONGO_HOST'))
-            db = client['tic_tac_toe_iiith']
+            db = mongo_client['tic_tac_toe_iiith']
             
             profile_dict = {}
             for doc in db['profiles'].find():
                 profile_dict[doc['uid']] = doc['face_encoding']
 
-            client.close()
             self.redis_server.set('face_encoding' , json.dumps(profile_dict))
         print('face encoding cached')
 
@@ -44,7 +42,8 @@ class RedisService:
             player_o:
             player_x:
             board:[_]*9
-            turn:'x'
+            turn:'X'
+            game_over: '0'
             '''
         self.redis_server.hset(
             name=f'room:{room_id}',
@@ -52,18 +51,23 @@ class RedisService:
                 'player_o': player_o,
                 'player_x': player_x,
                 'board':'_________',
-                'turn':'x'
+                'turn':'X',
+                'game_over': '0'
             }
         )
     def remove_room(self , room_id: str):
         '''remove the room with the room id from redis'''
         self.redis_server.delete(f'room:{room_id}')
-    def update_room(self , room_id: str , board: str , turn : str , status: str):
-        '''update the specific room key with the new turn and board'''
-        
-        self.redis_server.hset(name=f'room:{room_id}' , key='board' , value=board)
-
-        self.redis_server.hset(name=f'room:{room_id}', key='turn' , value=turn)
+    def update_room(self , room_id: str , board: str , turn : str , game_over: str = '0'):
+        '''update the specific room key with the new turn, board and game_over status'''
+        self.redis_server.hset(
+            name=f'room:{room_id}',
+            mapping={
+                'board': board,
+                'turn': turn,
+                'game_over': game_over
+            }
+        )
 
     def get_room(self , room_id: str):
         room = self.redis_server.hgetall(name=f'room:{room_id}')

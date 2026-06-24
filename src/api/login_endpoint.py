@@ -1,14 +1,8 @@
-import os
-
-import pymysql
-from dotenv import load_dotenv
 from fastapi import APIRouter, File, Request, UploadFile
-from pymongo import MongoClient
 
 from src.utils import facial_recognition_module
 from src.services.redisService import redis_service
-
-load_dotenv()
+from src.services.dbService import get_mysql_connection
 login_router = APIRouter()
 
 @login_router.post("/login")
@@ -18,15 +12,8 @@ async def get_image(request: Request, image: UploadFile = File(...)):
     # Load the encodings cache (does the heavy lifting only on the first request)
     encodings_cache = redis_service.get_face_encoding()
 
-    connection = pymysql.connect(
-        host=os.getenv("MYSQL_HOST"),
-        user=os.getenv("MYSQL_USER") or "root",
-        password=os.getenv("MYSQL_USER_PASSWORD") or os.getenv("MYSQL_ROOT_PASSWORD"),
-        port=int(os.getenv("MYSQL_PORT") or 3306),
-    )
+    connection = get_mysql_connection()
     cursor = connection.cursor()
-
-    cursor.execute("USE tic_tac_toe_iiith")
 
     # Use the precomputed cache instead of building it every time
     closestMatch = facial_recognition_module.find_closest_match(image_data, encodings_cache)

@@ -1,26 +1,19 @@
 import csv
 import os
 
-import pymysql
 import requests
 from dotenv import load_dotenv
-from pymongo import MongoClient
 from src.utils.facial_recognition_module import get_face_encoding
+
+from src.services.dbService import get_mysql_connection, mongo_client
 
 load_dotenv()
 
-mongoDBLink = os.getenv("MONGO_HOST")
-client = MongoClient(mongoDBLink)
-database = client["tic_tac_toe_iiith"]
+database = mongo_client["tic_tac_toe_iiith"]
 profiles = database["profiles"]
 
 
-connect = pymysql.connect(
-    host=os.getenv("MYSQL_HOST"),
-    user=os.getenv("MYSQL_USER") or "root",
-    password=os.getenv("MYSQL_USER_PASSWORD") or os.getenv("MYSQL_ROOT_PASSWORD"),
-    port=int(os.getenv("MYSQL_PORT") or 3306),
-)
+connect = get_mysql_connection(use_db=False)
 
 cursor = connect.cursor()
 cursor.execute("create database if not exists tic_tac_toe_iiith")
@@ -86,4 +79,3 @@ with open("batch_data.csv") as file:
             print(f"skipping {row['uid']} - Connection timed outz")
             continue
 connect.close()
-client.close()

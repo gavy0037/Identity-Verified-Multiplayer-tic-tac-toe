@@ -1,86 +1,46 @@
 from fastapi import WebSocket
 
-
-class room:
-    def __init__(self):
-        self.connection: list[WebSocket] = []
-        self.board: list[str] = ["_"] * 9  # _ is for empty cell
-        self.turn: str = "X"  # whose turn it is
-        self.game_over: bool = False
-        # Map WebSocket to symbol (X or O) to identify player
-        self.players: dict[WebSocket, str] = {}
-        # Map WebSocket to player UID for updating ELO ratings
-        self.uids: dict[WebSocket, str] = {}
-
-
 class room_manager:
     def __init__(self):
-        self.room_list: dict[str, room] = {}
+        self.room_connections: dict[str, dict[str, WebSocket]] = {} # room_id -> {uid: socket}
 
-    async def connect(self, websocket: WebSocket, room_id: str):
-        if room_id not in self.room_list:
-            self.room_list[room_id] = room()
-
-        currRoom = self.room_list[room_id]
-        # Assign symbol based on what's already taken
-        existing_symbols = list(currRoom.players.values())
-        if "X" not in existing_symbols:
-            currRoom.players[websocket] = "X"
-        else:
-            currRoom.players[websocket] = "O"
+    async def connect(self, websocket: WebSocket, room_id: str, uid: str):
+        if room_id not in self.room_connections:
+            self.room_connections[room_id] = {}
 
         await websocket.accept()
-        if len(self.room_list[room_id].connection) >= 2:
+
+        if len(self.room_connections[room_id]) >= 2:
             await websocket.close(code=1008, reason="room_full")
-            return None
+            return False
 
-        currRoom.connection.append(websocket)
+        self.room_connections[room_id][uid] = websocket
+        return True
 
-        # Send init message to this player
-        symbol = currRoom.players[websocket]
-        await websocket.send_json(
-            {"type": "init", "symbol": symbol, "message": f"You are Player {symbol}"}
-        )
+    async def disconnect(self, websocket: WebSocket, room_id: str, uid: str):
+        if room_id in self.room_connections:
+            curr_room = self.room_connections[room_id]
+            if uid in curr_room:
+                del curr_room[uid]
 
-        # If 2 players are in, notify both that game has started
-        if len(currRoom.connection) == 2:
-            for conn in currRoom.connection:
-                await conn.send_json({"type": "start", "your_turn": currRoom.players[conn] == "X"})
-
-        return currRoom
-
-    async def disconnect(self, websocket: WebSocket, room_id: str):
-        if room_id in self.room_list:
-            curr_room = self.room_list[room_id]
-            if websocket in curr_room.connection:
-                curr_room.connection.remove(websocket)
-            if websocket in curr_room.players:
-                del curr_room.players[websocket]
-
-            # if room is empty, delete it
-            if len(curr_room.connection) == 0:
-                del self.room_list[room_id]
+            if len(curr_room) == 0:
+                del self.room_connections[room_id]
             else:
-                remaining = curr_room.connection[0]
-                await remaining.send_json(
-                    {"type": "system", "message": "Opponent disconnected. Returning to lobby..."}
-                )
-                del self.room_list[room_id]
+                for rem_uid, remaining in curr_room.items():
+                    await remaining.send_json(
+                        {"type": "system", "message": "Opponent disconnected. Returning to lobby..."}
+                    )
+                del self.room_connections[room_id]
 
-    async def broadcast(self, data: dict, room_id: str, sender: WebSocket):
-        # here data is a json for game data
-        if room_id in self.room_list:
-            for oppenent in self.room_list[room_id].connection:
-                if oppenent != sender:
-                    await oppenent.send_json(data)
-
+    async def broadcast(self, data: dict, room_id: str, sender: WebSocket = None):
+        if room_id in self.room_connections:
+            for uid, opponent in self.room_connections[room_id].items():
+                if opponent != sender:
+                    await opponent.send_json(data)
 
 room_connection_manager = room_manager()
 
-
-def check_win_or_draw(r: room, symbol: str) -> int:
-    # this will check if the given symbol player is winning or not
-    board = r.board
+def check_win_or_draw(board: str, symbol: str) -> int:
     filled_cells = 0
     count_in_main_diagonal = 0
     count_in_other_diagonal = 0
@@ -89,12 +49,12 @@ def check_win_or_draw(r: room, symbol: str) -> int:
         count_in_col = 0
         for j in range(0, 3):
             idx = i * 3 + j
-            col_idx = j * 3 + i  # FIX: correct 1D index for column check
+            col_idx = j * 3 + i
             if board[idx] != "_":
                 filled_cells += 1
             if board[idx] == symbol:
                 count_in_row += 1
-            if board[col_idx] == symbol:  # FIX: was board[j][i]
+            if board[col_idx] == symbol:
                 count_in_col += 1
             if j == i and board[idx] == symbol:
                 count_in_main_diagonal += 1
@@ -105,7 +65,10 @@ def check_win_or_draw(r: room, symbol: str) -> int:
     if count_in_main_diagonal == 3 or count_in_other_diagonal == 3:
         return 1
 
-    # now check for draw , i can just count number of unfilled cells , if 9 then it's a draw
+    # In 9 checks, filled_cells will actually be 9 if board is full (Wait! 
+    # my loop is counting each cell 3 times because it's inside double loop...
+    # Actually wait, `idx = i * 3 + j` covers all 9 exactly once!
+    # Ah, let's verify. Yes, 3x3 loop, `idx` is 0 to 8 once. So filled_cells counts correctly.
     if filled_cells == 9:
         return 2
 

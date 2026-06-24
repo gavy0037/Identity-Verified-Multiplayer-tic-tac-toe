@@ -1,32 +1,12 @@
-import os
-
-import pymysql
-from dotenv import load_dotenv
 from fastapi import APIRouter, WebSocket
 
 from src.manager.lobby_manager import manager
-
-load_dotenv()
-
-
-def get_db_conn():
-    return pymysql.connect(
-        host=os.getenv("MYSQL_HOST"),
-        user=os.getenv("MYSQL_USER") or "root",
-        password=os.getenv("MYSQL_USER_PASSWORD") or os.getenv("MYSQL_ROOT_PASSWORD"),
-        database="tic_tac_toe_iiith",
-        port=int(os.getenv("MYSQL_PORT") or 3306),
-    )
+from src.services.dbService import get_mysql_connection
+from src.services.redisService import redis_service
 
 
 def get_online_players():
-    connection = pymysql.connect(
-        host=os.getenv("MYSQL_HOST"),
-        user=os.getenv("MYSQL_USER") or "root",
-        password=os.getenv("MYSQL_USER_PASSWORD") or os.getenv("MYSQL_ROOT_PASSWORD"),
-        database="tic_tac_toe_iiith",
-        port=int(os.getenv("MYSQL_PORT") or 3306),
-    )
+    connection = get_mysql_connection()
     cursor = connection.cursor()
 
     # 2. Ask for everyone who is currently online
@@ -42,7 +22,7 @@ def get_online_players():
 
 
 def get_leaderboard():
-    connection = get_db_conn()
+    connection = get_mysql_connection()
     cursor = connection.cursor()
     cursor.execute("SELECT uid, name, elo_rating FROM players ORDER BY elo_rating DESC")
     leaderboard = []
@@ -74,7 +54,7 @@ async def lobby_endpoint(websocket: WebSocket):
             if data["type"] == "join":
                 manager.user_websockets[current_user_uid] = websocket
 
-                conn = get_db_conn()
+                conn = get_mysql_connection()
                 try:
                     with conn.cursor() as cursor:
                         cursor.execute(
@@ -94,7 +74,7 @@ async def lobby_endpoint(websocket: WebSocket):
                 target_uid = data["to_player"]
                 from_uid = data["from_player"]
 
-                conn = get_db_conn()
+                conn = get_mysql_connection()
                 challenger_name = "Unknown"
                 try:
                     with conn.cursor() as cursor:
@@ -128,6 +108,13 @@ async def lobby_endpoint(websocket: WebSocket):
                         # Generate a unique room ID for the Tic-Tac-Toe match
                         game_id = f"game_{challenger_uid}_{responder_uid}"
 
+                        # Create the room state in Redis
+                        redis_service.create_room(
+                            player_x=challenger_uid,
+                            player_o=responder_uid,
+                            room_id=game_id
+                        )
+
                         start_msg = {"type": "game_start", "game_id": game_id}
 
                         # Tell BOTH players to switch to the game page
@@ -152,7 +139,7 @@ async def lobby_endpoint(websocket: WebSocket):
             manager.active_connections.remove(websocket)
 
         if current_user_uid:
-            conn = get_db_conn()
+            conn = get_mysql_connection()
             try:
                 with conn.cursor() as cursor:
                     cursor.execute(

@@ -4,68 +4,6 @@ A real-time multiplayer Tic-Tac-Toe platform for IIIT‑H students where **face 
 
 ---
 
-## **Architecture Overview**
-
-```text
-Browser (frontend/login.html)
-    │  POST /login  (webcam snapshot)
-    ▼
-FastAPI (src/main.py)
-    ├── /login          → face recognition → signed session cookie
-    ├── /ws/lobby       → WebSocket: presence, challenges, leaderboard
-    └── /ws/room/{id}   → WebSocket: game moves, win/draw, rating updates
-         │
-         ├── MySQL (tic_tac_toe_iiith)   — players, elo ratings, online status
-         └── MongoDB (tic_tac_toe_iiith) — profile images for face recognition
-```
-
-**User flow:** `login.html` → face capture → lobby (player list + leaderboard) → challenge/accept → game board → rating update → lobby leaderboard refreshes.
-
----
-
-## **Directory Structure**
-
-```text
-.
-├── .env                  # Environment variables (secrets, DB config)
-├── .dockerignore         # Files excluded from Docker build context
-├── .gitignore            # Git ignore rules
-├── .python-version       # Python version pin
-├── Dockerfile            # Container image for the FastAPI backend
-├── docker-compose.yml    # Multi-container orchestration (backend + MySQL + MongoDB)
-├── requirements.txt      # Python dependencies for Docker builds
-├── pyproject.toml        # UV dependencies & tools (Ruff)
-├── uv.lock               # Dependency lockfile
-├── README.md             # Project documentation
-├── frontend/             # SPA Web Client
-│   ├── login.html        # Webcam login screen (face recognition)
-│   ├── lobby.html        # Matchmaking lobby & Leaderboard
-│   ├── game.html         # Multiplayer game arena
-│   ├── style.css         # Modern visual stylesheet
-│   ├── script.js         # Webcam login handler
-│   ├── lobby.js          # Challenge broker via WebSockets
-│   ├── game.js           # Turn-by-turn game controller
-│   ├── ui.js             # General UI elements/utilities
-│   └── tictactoe.png     # Application cover asset
-└── src/                  # FastAPI Web Server Source
-    ├── main.py           # App bootstrap, middleware, and mountpoints
-    ├── api/              # API controllers & WebSocket routers
-    │   ├── challenge_endpoint.py
-    │   ├── lobby_endpoint.py
-    │   └── login_endpoint.py
-    ├── manager/          # Connection state management
-    │   ├── lobby_manager.py
-    │   └── room_manager.py
-    ├── script/           # Database migrations and tools
-    │   ├── batch_data.csv
-    │   ├── scrapImages_and_populateDB.py
-    │   └── update_rating.py
-    └── utils/            # Helper scripts and face match models
-        └── facial_recognition_module.py
-```
-
----
-
 ## **Prerequisites**
 
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
@@ -78,47 +16,21 @@ FastAPI (src/main.py)
 Create a `.env` file in the project root with these values:
 
 ```env
-MONGO_HOST=mongo
-MYSQL_HOST=mysql
+MONGO_HOST="mongodb://mongo:27017/"
+MYSQL_HOST="mysql"
 MYSQL_USER=
 MYSQL_USER_PASSWORD=
-MYSQL_ROOT_PASSWORD=
+MYSQL_ROOT_PASSWORD=first_time_docker_sql
 MYSQL_PORT=3306
+
+REDIS_HOST="redis"
 ```
 
-> **Note:** `MONGO_HOST` and `MYSQL_HOST` are set to the Docker Compose service names (`mongo` and `mysql`) so containers can communicate over the internal Docker network. If `MYSQL_USER` is blank, the app falls back to `root`. If `MYSQL_USER_PASSWORD` is blank, it falls back to `MYSQL_ROOT_PASSWORD`.
-
----
-
-## **Database Schemas**
-
-### **MySQL — `tic_tac_toe_iiith`**
-
-The seeder creates the table automatically on first run.
-
-#### **`players`**
-
-| Column       | Type               | Default | Notes                             |
-|--------------|--------------------|---------|-----------------------------------|
-| `uid`        | `VARCHAR(50) PK`   | —       | Student UID from `batch_data.csv` |
-| `name`       | `VARCHAR(50)`      | `NULL`  | Student display name              |
-| `elo_rating` | `INT`              | `1200`  | Standard Elo starting rating      |
-| `is_online`  | `BOOLEAN`          | `false` | Set on WS connect/disconnect      |
-
-### **MongoDB — `tic_tac_toe_iiith`**
-
-#### **Collection: `profiles`**
-
-| Field   | Type     | Notes                                         |
-|---------|----------|-----------------------------------------------|
-| `uid`   | `String` | Matches MySQL `players.uid`                   |
-| `image` | `Binary` | Raw JPEG bytes of the student's profile photo |
-
----
+> **Note:** `MONGO_HOST`, `MYSQL_HOST`, and `REDIS_HOST` are set to match the Docker Compose setup. If `MYSQL_USER` is blank, the app falls back to `root`. If `MYSQL_USER_PASSWORD` is blank, it falls back to `MYSQL_ROOT_PASSWORD`.
 
 ## **Database Initialization**
 
-Start the Docker containers first (see instructions below), then run the seeder once from within the backend container. It creates both databases and tables, then populates them by fetching profile photos from each student's IIIT web page.
+Start the Docker containers first, then run the seeder once from within the backend container. It creates both databases and tables, then populates them by fetching profile photos from each student's IIIT web page.
 
 ```bash
 docker exec -it tic_tac_toe_project_backend bash -c "cd script && python scrapImages_and_populateDB.py"
@@ -126,25 +38,9 @@ docker exec -it tic_tac_toe_project_backend bash -c "cd script && python scrapIm
 
 > **Warning:** Re-running this script resets **all** Elo ratings to `1200` and sets all players offline. Only run it to start fresh.
 
-The script reads `src/script/batch_data.csv`, which contains `uid`, `name`, and `website_url` columns.
+The script reads `batch_data.csv`, which contains `uid`, `name`, and `website_url` columns.
 
----
 
-## **Containerization**
-
-The project is fully containerized using **Docker** and **Docker Compose**. A single `docker-compose up` command spins up the entire stack — no need to install Python, databases, or native build tools on your host machine.
-
-| Container | Image | Purpose |
-|---|---|---|
-| `tic_tac_toe_project_backend` | Built from `Dockerfile` (`python:3.13-slim`) | FastAPI server + face recognition |
-| `tic_tac_toe_project_mysql` | `mysql:8.4` | Player data & Elo ratings |
-| `tic_tac_toe_project_mongo` | `mongo:8` | Profile images for face matching |
-
-- The `Dockerfile` installs `build-essential`, `cmake`, `gcc`, and `g++` inside the container to compile `dlib`/`face-recognition`, so your host machine doesn't need any C++ toolchain.
-- Database volumes (`mongo_data`, `sql_data`) are persisted across container restarts.
-- Environment variables are injected at runtime via `env_file` — secrets are **never baked into the image** (`.env` is excluded by `.dockerignore`).
-
----
 
 ## **Starting the Server**
 
@@ -178,11 +74,118 @@ The server:
 - Handles the lobby WebSocket at `ws://localhost:8000/ws/lobby`
 - Handles game WebSockets at `ws://localhost:8000/ws/room/{room_id}`
 
-> **HTTPS / ngrok note:** Session cookies are set with `SameSite=None; Secure`, so HTTPS is required. For local development without TLS, use `ngrok` or temporarily change `https_only=True` to `False` in `src/main.py`.
-
 ### **3. Open the app**
 
-Go to `http://localhost:8000` or your `ngrok` URL in a browser with webcam access.
+Go to `http://localhost:8000` in a browser with webcam access.
+
+---
+
+## **Architecture Overview**
+
+```text
+Browser (frontend/login.html)
+    │  POST /login  (webcam snapshot)
+    ▼
+FastAPI (src/main.py)
+    ├── /login          → face recognition → signed session cookie
+    ├── /ws/lobby       → WebSocket: presence, challenges, leaderboard
+    └── /ws/room/{id}   → WebSocket: game moves, win/draw, rating updates
+         │
+         ├── MySQL (tic_tac_toe_iiith)   — players, elo ratings, online status
+         ├── MongoDB (tic_tac_toe_iiith) — profile images for face recognition
+         └── Redis                       — game state, cached face encodings
+```
+
+**User flow:** `login.html` → face capture → lobby (player list + leaderboard) → challenge/accept → game board → rating update → lobby leaderboard refreshes.
+
+---
+
+## **Directory Structure**
+
+```text
+.
+├── .env                  # Environment variables (secrets, DB config)
+├── .dockerignore         # Files excluded from Docker build context
+├── .gitignore            # Git ignore rules
+├── .python-version       # Python version pin
+├── Dockerfile            # Container image for the FastAPI backend
+├── docker-compose.yml    # Multi-container orchestration (backend + MySQL + MongoDB + Redis)
+├── requirements.txt      # Python dependencies for Docker builds
+├── pyproject.toml        # UV dependencies & tools (Ruff)
+├── uv.lock               # Dependency lockfile
+├── README.md             # Project documentation
+├── frontend/             # SPA Web Client
+│   ├── login.html        # Webcam login screen (face recognition)
+│   ├── lobby.html        # Matchmaking lobby & Leaderboard
+│   ├── game.html         # Multiplayer game arena
+│   ├── style.css         # Modern visual stylesheet
+│   ├── script.js         # Webcam login handler
+│   ├── lobby.js          # Challenge broker via WebSockets
+│   ├── game.js           # Turn-by-turn game controller
+│   ├── ui.js             # General UI elements/utilities
+│   └── tictactoe.png     # Application cover asset
+└── src/                  # FastAPI Web Server Source
+    ├── main.py           # App bootstrap, middleware, and mountpoints
+    ├── api/              # API controllers & WebSocket routers
+    │   ├── challenge_endpoint.py
+    │   ├── lobby_endpoint.py
+    │   └── login_endpoint.py
+    ├── manager/          # Connection state management
+    │   ├── lobby_manager.py
+    │   └── room_manager.py
+    ├── services/         # Centralized database and caching services
+    │   ├── dbService.py
+    │   └── redisService.py
+    ├── script/           # Database migrations and tools
+    │   ├── batch_data.csv
+    │   ├── scrapImages_and_populateDB.py
+    │   └── update_rating.py
+    └── utils/            # Helper scripts and face match models
+        └── facial_recognition_module.py
+```
+
+---
+
+## **Containerization**
+
+The project is fully containerized using **Docker** and **Docker Compose**. A single `docker-compose up` command spins up the entire stack — no need to install Python, databases, or native build tools on your host machine.
+
+| Container | Image | Purpose |
+|---|---|---|
+| `tic_tac_toe_project_backend` | Built from `Dockerfile` (`python:3.13-slim`) | FastAPI server + face recognition |
+| `tic_tac_toe_project_mysql` | `mysql:8.4` | Player data & Elo ratings |
+| `tic_tac_toe_project_mongo` | `mongo:8` | Profile images for face matching |
+| `tic_tac_toe_project_redis` | `redis:8.0.0` | Centralized game state & cache |
+
+- The `Dockerfile` installs `build-essential`, `cmake`, `gcc`, and `g++` inside the container to compile `dlib`/`face-recognition`, so your host machine doesn't need any C++ toolchain.
+- Database volumes (`mongo_data`, `sql_data`) are persisted across container restarts.
+- Environment variables are injected at runtime via `env_file` — secrets are **never baked into the image** (`.env` is excluded by `.dockerignore`).
+
+---
+
+## **Database Schemas**
+
+### **MySQL — `tic_tac_toe_iiith`**
+
+The seeder creates the table automatically on first run.
+
+#### **`players`**
+
+| Column       | Type               | Default | Notes                             |
+|--------------|--------------------|---------|-----------------------------------|
+| `uid`        | `VARCHAR(50) PK`   | —       | Student UID from `batch_data.csv` |
+| `name`       | `VARCHAR(50)`      | `NULL`  | Student display name              |
+| `elo_rating` | `INT`              | `1200`  | Standard Elo starting rating      |
+| `is_online`  | `BOOLEAN`          | `false` | Set on WS connect/disconnect      |
+
+### **MongoDB — `tic_tac_toe_iiith`**
+
+#### **Collection: `profiles`**
+
+| Field   | Type     | Notes                                         |
+|---------|----------|-----------------------------------------------|
+| `uid`   | `String` | Matches MySQL `players.uid`                   |
+| `image` | `Binary` | Raw JPEG bytes of the student's profile photo |
 
 ---
 
@@ -249,14 +252,3 @@ lose → result = 0.0
 ```
 
 Ratings are recalculated and saved to MySQL immediately, then the lobby leaderboard is pushed live via WebSocket.
-
----
-
-## **Assumptions**
-
-1. **Face recognition is a black box.** `src/utils/facial_recognition_module.py` is provided and should not be modified. The app calls `build_encodings_cache()` once at first login and reuses it.
-2. **Student profile images are accessible** at `http://<website_url>/images/pfp.jpg`.
-3. **Single-process authority.** `ConnectionManager` and `room_manager` are in-memory, so horizontal scaling is not supported.
-4. **HTTPS is required for session cookies.** The server should run behind TLS or use an `ngrok` tunnel for local testing.
-5. **UIDs must match across MySQL and MongoDB.** The seeder uses `INSERT IGNORE` so re-running it won't duplicate rows.
-6. **Docker handles all native dependencies.** The `Dockerfile` installs CMake and C++ compilers inside the container — no build tools needed on the host.
