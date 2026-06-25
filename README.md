@@ -189,58 +189,6 @@ The seeder creates the table automatically on first run.
 
 ---
 
-## **API & WebSocket Reference**
-
-### **`POST /login`**
-
-Request:
-- multipart form data with key `image`
-
-Success response example:
-
-```json
-{
-  "status": "success",
-  "uid": "2023xyz",
-  "name": "Student Name"
-}
-```
-
-Failure response example:
-
-```json
-{
-  "status": "failure",
-  "message": "Face not recognized"
-}
-```
-
-On success, the app sets a signed `SessionMiddleware` cookie. All WebSocket connections use that cookie for authentication.
-
-### **`WS /ws/lobby`**
-
-Send JSON messages:
-
-| `type`               | Fields                                | Effect                                                        |
-|----------------------|---------------------------------------|---------------------------------------------------------------|
-| `join`               | —                                     | Mark player online and broadcast lobby state                  |
-| `challenge_request`  | `to_player`, `from_player`            | Deliver a challenge notification                              |
-| `challenge_response` | `to_player`, `from_player`, `accepted` | Start the game or notify rejection                            |
-
-Received events include: `player_list`, `leaderboard`, `incoming_challenge`, `game_start`, `challenge_rejected`.
-
-### **`WS /ws/room/{room_id}`**
-
-The lobby generates `room_id` as `game_{challenger_uid}_{responder_uid}`.
-
-| `type`  | Fields   | Effect                                                   |
-|---------|----------|----------------------------------------------------------|
-| `move`  | `index`  | Place symbol on board cell `0–8` and broadcast game state |
-
-Received events include: `init`, `start`, `move`, `result`, `error`, `system`.
-
----
-
 ## **Elo Rating System**
 
 Ratings update automatically after every game using the standard Elo formula with `K=32`:
