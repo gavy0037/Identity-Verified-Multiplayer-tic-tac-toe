@@ -1,10 +1,11 @@
 import os
 
+import asyncio
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from src.api.challenge_endpoint import game_router
+from src.api.challenge_endpoint import game_router, zombie_hunter_task
 from src.api.lobby_endpoint import lobby_router
 from src.api.login_endpoint import login_router
 
@@ -32,6 +33,10 @@ app.mount("/", StaticFiles(directory="frontend", html=True), name="static")
 
 redis_service.ping()
 redis_service.cache_face_encoding()
+
+@app.on_event("startup")
+async def startup_event():
+    asyncio.create_task(zombie_hunter_task())
 
 if __name__ == "__main__":
     import uvicorn

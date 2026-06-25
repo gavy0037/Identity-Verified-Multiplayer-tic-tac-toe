@@ -52,12 +52,19 @@ class RedisService:
                 'player_x': player_x,
                 'board':'_________',
                 'turn':'X',
-                'game_over': '0'
+                'game_over': '0',
+                'status_x': 'playing',
+                'status_o': 'playing'
             }
         )
     def remove_room(self , room_id: str):
         '''remove the room with the room id from redis'''
         self.redis_server.delete(f'room:{room_id}')
+        
+    def update_player_status(self, room_id: str, symbol: str, status: str):
+        '''Update the status of a specific player (e.g. playing, reconnecting)'''
+        status_key = 'status_x' if symbol == 'X' else 'status_o'
+        self.redis_server.hset(name=f'room:{room_id}', mapping={status_key: status})
     def update_room(self , room_id: str , board: str , turn : str , game_over: str = '0'):
         '''update the specific room key with the new turn, board and game_over status'''
         self.redis_server.hset(

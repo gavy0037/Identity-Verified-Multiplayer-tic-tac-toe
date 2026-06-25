@@ -20,16 +20,10 @@ class room_manager:
     async def disconnect(self, websocket: WebSocket, room_id: str, uid: str):
         if room_id in self.room_connections:
             curr_room = self.room_connections[room_id]
-            if uid in curr_room:
+            if uid in curr_room and curr_room[uid] == websocket:
                 del curr_room[uid]
 
             if len(curr_room) == 0:
-                del self.room_connections[room_id]
-            else:
-                for rem_uid, remaining in curr_room.items():
-                    await remaining.send_json(
-                        {"type": "system", "message": "Opponent disconnected. Returning to lobby..."}
-                    )
                 del self.room_connections[room_id]
 
     async def broadcast(self, data: dict, room_id: str, sender: WebSocket = None):

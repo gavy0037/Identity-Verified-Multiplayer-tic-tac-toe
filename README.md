@@ -262,3 +262,27 @@ Ratings are recalculated and saved to MySQL immediately, then the lobby leaderbo
 
 **The Solution:** 
 I refactored the login logic from an `async def` to a standard synchronous `def` function. In FastAPI, this simple change automatically pushes the blocking CPU work into Starlette's background thread pool. As a result, heavy facial recognition tasks are executed concurrently across multiple threads/CPU cores, leaving the main event loop 100% free to manage thousands of active real-time WebSockets without lag.
+
+### 2. Thread Pool Exhaustion & The Need for Message Queues
+**The Limitation:** While the thread pool successfully handles dozens of users, simulating 1,000 simultaneous logins revealed a hard architectural limit. FastAPI's underlying `AnyIO` thread pool defaults to 40 threads. When 1,000 concurrent heavy facial-recognition tasks arrive, 40 grab threads and begin utilizing the 24 physical CPU cores, while the remaining 960 queue up internally. This causes the server to exhaust OS file descriptors (sockets) holding the pending connections, ultimately resulting in the OS forcefully dropping the connections (`RemoteDisconnected`) before the code even executes.
+
+**Proposed Solution (Next Steps):**
+To scale to thousands of simultaneous users without dropping connections, the monolithic architecture must be decoupled. The proposed solution is to implement a **Message Queue** (e.g., Redis + Celery/ARQ). Instead of processing the heavy C++ `dlib` math on the web server's thread pool, FastAPI would instantly offload the images into the queue and immediately return a status. A separate pool of background worker nodes (scaled to match the 24 physical CPU cores) would consume the queue efficiently, completely preventing connection drops and maximizing CPU utilization without starving the web server.
+
+---
+
+## **Fault Tolerance & Architectural Resilience**
+
+To elevate the application from a standard web project to a robust, AAA-style competitive game engine, several major fault-tolerance mechanics were engineered:
+
+### 1. Decoupled State Management
+In-memory connection objects (WebSockets) were completely decoupled from persistent game states (Redis). If a player loses their internet connection, their WebSocket safely drops, but their game remains alive in the database. When they reconnect, the server simply bridges their new connection to the existing Redis state and physically redraws the exact X and O DOM elements on their screen mid-game.
+
+### 2. The "Zombie Hunter" Protocol
+When deploying to volatile containerized environments, entire server processes can unexpectedly crash. To prevent "Zombie" rooms (permanently abandoned games cluttering the database), a background asynchronous task was injected into FastAPI's startup lifecycle. This "Zombie Hunter" pauses for a 40-second grace period on boot to allow legitimate players to reconnect. It then sweeps the Redis database, identifies any games that failed to recover, and safely deletes them while recording a mathematical draw (`0.5` Elo calculation) so neither player is unfairly penalized for the server failure.
+
+### 3. Independent Lifecycle Tracking
+When handling complex state transitions (like both players dropping simultaneously, but only one reconnecting), single-variable tracking causes race conditions. To solve the "Overridden Status Bug", Player X and Player O's connection lifecycles were entirely separated in Redis. The server independently tracks `status_x` and `status_o`, ensuring that Player A's forfeit timer continues ticking even if Player B successfully reconnects to the match.
+
+### 4. Input Validation Security (Payload Fuzzing Defenses)
+Because the application relies heavily on real-time WebSockets, it is vulnerable to malicious users injecting garbage JSON directly via the browser console. The `receive_json` event loop was fortified with strict mathematical bounds checking and `try/except` safeguards, guaranteeing that a maliciously forged `{"index": "HACK"}` payload immediately returns an error rather than throwing a `ValueError` and crashing the asynchronous task.
