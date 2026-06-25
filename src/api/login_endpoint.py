@@ -6,8 +6,8 @@ from src.services.dbService import get_mysql_connection
 login_router = APIRouter()
 
 @login_router.post("/login")
-async def get_image(request: Request, image: UploadFile = File(...)):
-    image_data = await image.read()
+def get_image(request: Request, image: UploadFile = File(...)):
+    image_data = image.file.read()
 
     # Load the encodings cache (does the heavy lifting only on the first request)
     encodings_cache = redis_service.get_face_encoding()
